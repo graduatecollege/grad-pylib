@@ -24,7 +24,7 @@ _VALID_DATABASE_NAME = re.compile(r"^[A-Za-z0-9_]+$")
 
 
 def sqlserver_container_class() -> type[Any]:
-    from testcontainers.mssql import SqlServerContainer
+    from testcontainers.community.mssql import SqlServerContainer
 
     return SqlServerContainer
 

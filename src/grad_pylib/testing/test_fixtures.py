@@ -148,7 +148,6 @@ def test_container_startup_configures_memory_before_provisioning(
     container.__enter__.return_value = container
     container.get_connection_url.return_value = "mssql+pymssql://localhost/master"
     container_factory = MagicMock(return_value=container)
-    monkeypatch.setattr("testcontainers.mssql.SqlServerContainer", container_factory)
     monkeypatch.setattr("testcontainers.community.mssql.SqlServerContainer", container_factory)
     configure_memory = MagicMock()
     monkeypatch.setattr(fixtures_module, "configure_sql_server_memory", configure_memory)
@@ -195,7 +194,10 @@ def test_container_startup_configures_memory_before_provisioning(
 def test_controller_stops_container_when_memory_configuration_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     container = MagicMock()
     container.get_connection_url.return_value = "mssql+pymssql://localhost/master"
-    monkeypatch.setattr("testcontainers.mssql.SqlServerContainer", MagicMock(return_value=container))
+    monkeypatch.setattr(
+        "testcontainers.community.mssql.SqlServerContainer",
+        MagicMock(return_value=container),
+    )
     error = RuntimeError("configuration failed")
     monkeypatch.setattr(fixtures_module, "configure_sql_server_memory", MagicMock(side_effect=error))
     state = fixtures_module.SharedSqlServerState()

@@ -259,7 +259,7 @@ def start_controller_container(state: SharedSqlServerState, fixture_config: SqlS
     if state.container is not None and state.admin_url is not None:
         return state.admin_url
 
-    from testcontainers.mssql import SqlServerContainer
+    from testcontainers.community.mssql import SqlServerContainer
 
     # Keep default dialect here so testcontainers can safely check health natively via pymssql internally
     container = SqlServerContainer(**build_sql_server_container_kwargs(
@@ -322,7 +322,7 @@ def create_mssql_engine(request: pytest.FixtureRequest, fixture_config: SqlServe
         return
 
     # Mode B: Running sequentially without xdist (Master mode)
-    from testcontainers.mssql import SqlServerContainer
+    from testcontainers.community.mssql import SqlServerContainer
 
     with SqlServerContainer(**build_sql_server_container_kwargs(
             image=fixture_config.image,
