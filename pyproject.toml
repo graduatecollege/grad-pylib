@@ -36,7 +36,7 @@ test = [
 dev = [
     "sqlacodegen==4.0.4",
     "pymssql==2.4.6",
-    "ty==0.0.107",
+    "ty==0.0.112",
     "ruff==0.17.6",
 ]
 
@@ -52,7 +52,7 @@ test = [
 dev = [
     "sqlacodegen==4.0.4",
     "pymssql==2.4.6",
-    "ty==0.0.107",
+    "ty==0.0.112",
     "ruff==0.17.6",
 ]
 
