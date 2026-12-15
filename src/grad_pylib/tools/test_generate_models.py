@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from importlib import import_module
 from pathlib import Path
 from typing import get_type_hints
@@ -20,6 +22,7 @@ from sqlacodegen.generators import DeclarativeGenerator
 
 from grad_pylib.tools.generate_models import (
     _render_table_references,
+    _render_view_references,
     generate_models,
     generator_with_non_autoincrement_primary_keys,
     mark_secondary_overlapping_relationships_viewonly,
@@ -35,7 +38,8 @@ def test_generate_models_writes_typed_table_references(tmp_path: Path, monkeypat
     engine = create_engine(url)
     with engine.begin() as connection:
         connection.exec_driver_sql("CREATE TABLE people (id INTEGER PRIMARY KEY)")
-        connection.exec_driver_sql("CREATE VIEW active_people AS SELECT id FROM people")
+        connection.exec_driver_sql('CREATE VIEW active_people AS SELECT id AS "class", id AS "order-id" FROM people')
+        connection.exec_driver_sql("CREATE TABLE keyless (value INTEGER)")
         connection.exec_driver_sql("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY)")
     engine.dispose()
 
@@ -44,14 +48,72 @@ def test_generate_models_writes_typed_table_references(tmp_path: Path, monkeypat
     monkeypatch.syspath_prepend(str(tmp_path))
     tables = import_module("generated.tables")
     models = import_module("generated.custom_models")
+    views = import_module("generated.views")
 
     assert tables.people is models.Person.__table__
     assert tables.active_people is models.t_active_people
-    assert get_type_hints(tables) == {"people": Table, "active_people": Table}
+    assert get_type_hints(tables) == {"people": Table, "active_people": Table, "keyless": Table}
     assert not hasattr(tables, "schema_migrations")
+    assert views.ActivePeople.class_ is tables.active_people.c["class"]
+    assert views.ActivePeople.order_id is tables.active_people.c["order-id"]
+    assert not hasattr(views.ActivePeople, "__mapper__")
+    assert not hasattr(views, "Keyless")
+    assert not hasattr(views, "People")
 
 
-@pytest.mark.parametrize("filename", ["tables.py", "__init__.py", "not-importable.py", "class.py", "models.txt"])
+def test_ty_checks_view_column_access(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    package = tmp_path / "src" / "typed_preview"
+    package.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    (package / "tables.py").write_text(
+        "from sqlalchemy import Column, Integer, MetaData, Numeric, String, Table\n"
+        "department_enrollment_preview = Table('department_enrollment_preview', MetaData(),\n"
+        "    Column('department_code', String, nullable=False), Column('amount', Numeric, nullable=False),\n"
+        "    Column('count', Integer))\n"
+    )
+    monkeypatch.syspath_prepend(str(package.parent))
+    view = import_module("typed_preview.tables").department_enrollment_preview
+    (package / "views.py").write_text(_render_view_references([view]))
+    namespace = import_module("typed_preview.views").DepartmentEnrollmentPreview
+    assert namespace.amount is view.c.amount
+    consumer = package.parent / "consumer.py"
+    consumer.write_text(
+        "from decimal import Decimal\n"
+        "from typing import assert_type\n"
+        "from sqlalchemy import Column\n"
+        "from typed_preview.views import DepartmentEnrollmentPreview\n"
+        "assert_type(DepartmentEnrollmentPreview.department_code, Column[str])\n"
+        "assert_type(DepartmentEnrollmentPreview.count, Column[int | None])\n"
+        "assert_type(DepartmentEnrollmentPreview.amount, Column[Decimal])\n"
+    )
+    command = ["ty", "check", "--python", sys.executable, "src"]
+    result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    with consumer.open("a") as file:
+        file.write("DepartmentEnrollmentPreview.department_cod\n")
+    result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "has no attribute `department_cod`" in result.stdout + result.stderr
+
+
+def test_colliding_view_names_preserve_all_outputs(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'schema.db'}"
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE people (id INTEGER PRIMARY KEY)")
+        connection.exec_driver_sql("CREATE VIEW active_people AS SELECT id FROM people")
+        connection.exec_driver_sql("CREATE VIEW active__people AS SELECT id FROM people")
+    engine.dispose()
+    outputs = [tmp_path / name for name in ("models.py", "tables.py", "views.py")]
+    for output in outputs:
+        output.write_text("existing")
+    with pytest.raises(ValueError, match="ActivePeople"):
+        generate_models(str(outputs[0]), url)
+    assert all(output.read_text() == "existing" for output in outputs)
+
+
+@pytest.mark.parametrize("filename", ["tables.py", "views.py", "__init__.py", "not-importable.py", "class.py", "models.txt"])
 def test_invalid_model_paths_are_not_overwritten(tmp_path: Path, filename: str) -> None:
     output = tmp_path / filename
     output.write_text("existing")
