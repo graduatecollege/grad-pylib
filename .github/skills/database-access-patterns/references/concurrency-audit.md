@@ -11,11 +11,12 @@ from grad_pylib.core.exceptions import ConflictError
 from sqlalchemy import update
 
 def apply_name_change(session: Session, item_id: int, was: str | None, to: str) -> int:
+    items = Item.__table__
     changed_id = session.execute(
-        update(Item)
-        .where(Item.id == item_id, Item.name == was)
+        update(items)
+        .where(items.c.id == item_id, items.c.name == was)
         .values(name=to)
-        .returning(Item.id)
+        .returning(items.c.id)
     ).scalar_one_or_none()
     if changed_id is None:
         raise ConflictError("The record changed or is no longer available.")
@@ -97,14 +98,15 @@ commit promptly. Do not perform network lookups, unrelated queries, or expensive
 while holding them. Keep multiple readable steps when combining them would obscure the
 logic, but make the extra locked round trips deliberate and bounded.
 
-`orm_upsert()` is the standard ORM primary-key upsert when that pattern is appropriate:
+`orm_upsert()` is a write helper, not an application read. Do not use its tracked return
+value as a database snapshot. When a primary-key upsert alone is needed,
 supply the complete primary key and mutable fields in `data_source`, with optional
 `insert_only` fields that apply only when creating a row:
 
 ```python
 from grad_pylib.core.db import orm_upsert
 
-item = orm_upsert(
+orm_upsert(
     session,
     Item,
     {"id": item_id, "name": new_name},
@@ -134,18 +136,17 @@ When a narrow locking read really is required, SQLAlchemy `with_for_update()` do
 provide the needed SQL Server locking clause. Use an explicit SQL Server hint:
 
 ```python
-locked = session.scalars(
-    select(Item)
-    .where(Item.id == item_id)
-    .with_hint(Item, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
-    .execution_options(populate_existing=True)
-).one_or_none()
+items = Item.__table__
+locked = session.execute(
+    select(items)
+    .where(items.c.id == item_id)
+    .with_hint(items, "WITH (UPDLOCK, HOLDLOCK)", dialect_name="mssql")
+).mappings().one_or_none()
 ```
 
-Use `populate_existing` when already-loaded ORM state must reflect the locked read, and
-flush intentional pending changes first. Do not overwrite pending changes accidentally.
-Do not trust the identity map after textual writes; refresh/expire affected objects or
-return explicit projections.
+The hint coordinates transactions; the mapping contains values from that locked read.
+After a write, use values returned by the mutation or an explicit projection, not a
+previously loaded entity. Table updates do not need `synchronize_session`.
 
 All competing mutation paths must follow a compatible lock protocol and table/key ordering.
 Lock hints protect only what their query actually locks. A cooperative parent-row lock or

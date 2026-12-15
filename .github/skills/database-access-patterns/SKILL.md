@@ -11,7 +11,7 @@ FastAPI endpoints and dependencies are synchronous. Priorities, in order:
 **correctness, ease of understanding, performance, maintainability**.
 
 This folder is the canonical database-patterns guide, designed to be copied in full to
-consuming projects with all its reference files. Maintain shared guidance in the
+consuming projects without `DB.md`. Maintain shared guidance in the
 [upstream skill](https://github.com/graduatecollege/grad-pylib/tree/main/.github/skills/database-access-patterns).
 For older library versions, consult the
 [migration guide](https://github.com/graduatecollege/grad-pylib/blob/main/MIGRATE.md)
@@ -47,7 +47,7 @@ additional grad-pylib APIs.
 
 | Need | Preferred pattern | Reference |
 |---|---|---|
-| One entity or a short list | ORM/Core `select`, with explicit result cardinality | [reads](references/reads.md) |
+| One record or a short list | Select columns or a whole table, with explicit result cardinality | [reads](references/reads.md) |
 | A read-only view or projected DTO | Core columns plus `.mappings()` and DTO validation | [reads](references/reads.md) |
 | Nested objects from one join | Core tables/aliases plus `map_row_to_pydantic()` | [reads](references/reads.md) |
 | Search, filtering, sorting, paging | `QuerySpec`, fixed authorization predicates, deterministic ordering | [reads](references/reads.md) |
@@ -111,6 +111,13 @@ Load only the files relevant to the task (paths relative to this skill folder):
 - Two sessions are two transactions; cross-database writes need an explicit design.
 
 ### SQL and results
+
+- **Application reads return values, not tracked entities.** Select columns or a Core table;
+  each read executes SQL and returns what the transaction can see. Reuse a result explicitly
+  in a variable or a plain-data cache, not through the session's identity map.
+- Target tables for set-based writes and return needed columns with `returning()` / SQL Server
+  `OUTPUT`. No ORM synchronization is needed. This rule does not change transaction ownership,
+  ORM inserts with explicit flush, lock hints, or driver options such as `mssql_skip_rowcounts`.
 
 - Use the result method that matches expected cardinality (`scalar_one`, `one_or_none`, …);
   `.first()` only with intentional deterministic ordering and a SQL limit.

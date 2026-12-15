@@ -15,6 +15,19 @@ Supports Python 3.14 and 3.15.
 * [API response conventions](RESPONSES.md)
 * [Schema helpers](SCHEMA.md)
 
+## Generated database modules
+
+`generate-models` and `rebuild-models` write `models.py` and a sibling `tables.py`.
+Import the latter from the generated package to use database names directly, e.g.
+`select(tables.people)`. Each reference is typed as `sqlalchemy.Table` and points to
+the object already defined by the models module, including for keyless views.
+
+`--output-path` can rename the models module, but must be an importable `.py` filename
+other than `__init__.py` or `tables.py`. Use a separate directory for each generated pair:
+the companion is always named `tables.py` and is regenerated on each run. Database names
+must be unique Python identifiers; ambiguous, invalid or reserved export names raise an
+error rather than silently overwriting or renaming a reference.
+
 ## Development
 
 ```bash

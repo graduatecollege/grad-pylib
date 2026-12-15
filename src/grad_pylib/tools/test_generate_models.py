@@ -1,3 +1,8 @@
+from importlib import import_module
+from pathlib import Path
+from typing import get_type_hints
+
+import pytest
 from sqlalchemy import (
     CheckConstraint,
     Column,
@@ -10,10 +15,12 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
 )
-from sqlacodegen.models import ColumnAttribute, ModelClass, RelationshipAttribute, RelationshipType
+from sqlacodegen.models import ColumnAttribute, Model, ModelClass, RelationshipAttribute, RelationshipType
 from sqlacodegen.generators import DeclarativeGenerator
 
 from grad_pylib.tools.generate_models import (
+    _render_table_references,
+    generate_models,
     generator_with_non_autoincrement_primary_keys,
     mark_secondary_overlapping_relationships_viewonly,
     normalize_sql_server_system_constraint_names,
@@ -21,6 +28,59 @@ from grad_pylib.tools.generate_models import (
 
 # Generation-only cases compile against the SQL Server dialect; creating the engine does not connect.
 MSSQL_BIND = create_engine("mssql+pyodbc://")
+
+
+def test_generate_models_writes_typed_table_references(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    url = f"sqlite:///{tmp_path / 'schema.db'}"
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE people (id INTEGER PRIMARY KEY)")
+        connection.exec_driver_sql("CREATE VIEW active_people AS SELECT id FROM people")
+        connection.exec_driver_sql("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY)")
+    engine.dispose()
+
+    output = tmp_path / "generated" / "custom_models.py"
+    generate_models(str(output), url)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    tables = import_module("generated.tables")
+    models = import_module("generated.custom_models")
+
+    assert tables.people is models.Person.__table__
+    assert tables.active_people is models.t_active_people
+    assert get_type_hints(tables) == {"people": Table, "active_people": Table}
+    assert not hasattr(tables, "schema_migrations")
+
+
+@pytest.mark.parametrize("filename", ["tables.py", "__init__.py", "not-importable.py", "class.py", "models.txt"])
+def test_invalid_model_paths_are_not_overwritten(tmp_path: Path, filename: str) -> None:
+    output = tmp_path / filename
+    output.write_text("existing")
+    with pytest.raises(ValueError, match="output path"):
+        generate_models(str(output), "sqlite://")
+    assert output.read_text() == "existing"
+
+
+def test_non_identifier_table_name_preserves_existing_outputs(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'schema.db'}"
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.exec_driver_sql('CREATE TABLE "order-items" (id INTEGER PRIMARY KEY)')
+    engine.dispose()
+    models, tables = tmp_path / "models.py", tmp_path / "tables.py"
+    for path in (models, tables):
+        path.write_text("existing")
+    with pytest.raises(ValueError, match="order-items"):
+        generate_models(str(models), url)
+    assert models.read_text() == tables.read_text() == "existing"
+
+
+def test_duplicate_table_export_across_schemas_is_rejected() -> None:
+    metadata = MetaData()
+    models = [Model(Table("items", metadata, schema=schema)) for schema in ("app", "audit")]
+    for model in models:
+        model.name = f"t_{model.table.schema}_items"
+    with pytest.raises(ValueError, match="audit.items"):
+        _render_table_references(models, "models")
 
 
 def test_render_column_includes_autoincrement_false_for_single_integer_primary_key() -> None:

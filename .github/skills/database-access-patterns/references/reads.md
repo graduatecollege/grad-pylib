@@ -2,16 +2,21 @@
 
 ## Routine reads
 
+Select individual columns (mapped attributes are fine) or use `select(Item.__table__)` for a
+whole row. Even for a primary-key lookup, avoid `session.get(Item, key)`: it can skip SQL.
+`select(Item)` runs SQL but can return an already-loaded object with its earlier attributes.
+Read values from the statement instead of using `populate_existing`, `refresh()`, or expiry
+to manage freshness. A repeated read sees what the transaction's isolation level permits.
+
 Use the result method that expresses the expected cardinality:
 
 | Expected result | Form |
 |---|---|
-| ORM entity by primary key, possibly absent | `session.get(Item, item_id)` |
-| Exactly one scalar/entity | `session.execute(stmt).scalar_one()` |
-| Zero or one scalar/entity | `session.execute(stmt).scalar_one_or_none()` |
+| Exactly one scalar value | `session.execute(stmt).scalar_one()` |
+| Zero or one scalar value | `session.execute(stmt).scalar_one_or_none()` |
 | Exactly one projected row | `session.execute(stmt).mappings().one()` |
 | Zero or one projected row | `session.execute(stmt).mappings().one_or_none()` |
-| List of entities or first-column values | `session.scalars(stmt).all()` |
+| List of first-column values | `session.scalars(stmt).all()` |
 | List of projected rows | `session.execute(stmt).mappings().all()` |
 
 Use `.first()` only when selecting one candidate is intentional, with deterministic ordering
@@ -34,9 +39,8 @@ Choose an explicit not-found boundary: an optional lookup returns `None`; a requ
 operation raises `NotFoundError`. Do not return empty success-shaped objects for failed
 required lookups. This is a result contract, not a requirement to perform an existence lookup
 before a later statement that can establish the same condition itself.
-Build DTOs before releasing the session; avoid lazy database access during
-response serialization. For ORM relationships, choose eager loading intentionally rather
-than causing a query per row. Read projections usually need no ORM identity tracking.
+Build DTOs from the projected values. Select related data explicitly so response
+serialization never triggers a database query.
 
 Use schema-derived columns, not handwritten copies of mapped tables. Views without a genuine
 unique key are Core `Table` objects, not ORM entities with an invented primary key.

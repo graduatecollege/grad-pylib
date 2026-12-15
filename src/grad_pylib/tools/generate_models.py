@@ -2,14 +2,16 @@ import argparse
 import re
 from collections.abc import Callable
 from importlib.metadata import entry_points
+from keyword import iskeyword
 from pathlib import Path
 from typing import Any, Protocol, cast
+from unicodedata import normalize
 
 from sqlalchemy import Integer
 from sqlalchemy import Column
 from sqlalchemy.engine import create_engine
 from sqlalchemy.schema import MetaData, PrimaryKeyConstraint
-from sqlacodegen.models import ModelClass, RelationshipAttribute, RelationshipType
+from sqlacodegen.models import Model, ModelClass, RelationshipAttribute, RelationshipType
 
 from grad_pylib.core.db import resolve_database_url
 from grad_pylib.tools import ensure_cli_environment
@@ -34,9 +36,7 @@ class _RelationshipArgumentRenderer(Protocol):
 
 
 class _RelationshipGenerator(Protocol):
-    models: list[object]
-
-    def generate_models(self) -> list[object]:
+    def generate_models(self) -> list[Model]:
         ...
 
 
@@ -98,7 +98,7 @@ def relationship_local_constraint_columns(relationship: RelationshipAttribute) -
     )
 
 
-def mark_secondary_overlapping_relationships_viewonly(models: list[object]) -> None:
+def mark_secondary_overlapping_relationships_viewonly(models: list[Model]) -> None:
     for model in models:
         if not isinstance(model, ModelClass):
             continue
@@ -130,11 +130,12 @@ def mark_secondary_overlapping_relationships_viewonly(models: list[object]) -> N
 
 def generator_with_non_autoincrement_primary_keys(generator_class: type) -> type:
     class GeneratorWithNonAutoincrementPrimaryKeys(generator_class):
-        def generate_models(self) -> list[object]:
+        def generate_models(self) -> list[Model]:
             models = cast(_RelationshipGenerator, cast(Any, super())).generate_models()
             mark_secondary_overlapping_relationships_viewonly(
                 models
             )
+            self.generated_models = models
             return models
 
         def render_column(self, column: object, show_name: bool, is_table: bool = False) -> str:
@@ -158,6 +159,32 @@ def generator_with_non_autoincrement_primary_keys(generator_class: type) -> type
     return GeneratorWithNonAutoincrementPrimaryKeys
 
 
+def _is_importable_name(name: str) -> bool:
+    return name.isidentifier() and not iskeyword(name) and normalize("NFKC", name) == name
+
+
+def _render_table_references(models: list[Model], module: str) -> str:
+    lines = [
+        "from typing import cast as _cast",
+        "",
+        "from sqlalchemy import Table as _Table",
+        "",
+        f"from . import {module} as _models",
+        "",
+    ]
+    names = {"_Table", "_cast", "_models"}
+    for model in sorted(models, key=lambda model: model.table.fullname):
+        name = model.table.name
+        if not _is_importable_name(name) or name.startswith("__") or name in names:
+            raise ValueError(f"Cannot export database object {model.table.fullname!r} as {name!r} in tables.py")
+        names.add(name)
+        ref = f"_models.{model.name}"
+        if isinstance(model, ModelClass):
+            ref = f"_cast(_Table, {ref}.__table__)"
+        lines.append(f"{name}: _Table = {ref}")
+    return "\n".join(lines) + "\n"
+
+
 def generate_models(
         output_path: str | None = None,
         database_url: str | None = None,
@@ -167,6 +194,17 @@ def generate_models(
         default_string_collation: str = _DEFAULT_STRING_COLLATION,
 ) -> None:
     target_path = Path(output_path) if output_path else default_generated_models_path()
+    if (
+        target_path.suffix != ".py"
+        or not _is_importable_name(target_path.stem)
+        or target_path.stem.casefold() in {"tables", "__init__"}
+    ):
+        raise ValueError("Model output path must be an importable .py filename other than tables.py or __init__.py")
+    tables_path = target_path.with_name("tables.py")
+    if target_path.resolve() == tables_path.resolve() or (
+        target_path.exists() and tables_path.exists() and target_path.samefile(tables_path)
+    ):
+        raise ValueError("Model output path and tables.py must be distinct files")
     target_path.parent.mkdir(parents=True, exist_ok=True)
 
     effective_database_url = database_url or resolve_database_url()
@@ -190,7 +228,10 @@ def generate_models(
         metadata.reflect(engine, None, generator.views_supported, should_reflect_table(effective_ignored_tables))
         normalize_default_collations(metadata, default_string_collation)
         normalize_sql_server_system_constraint_names(metadata)
-        target_path.write_text(generator.generate(), encoding="utf-8")
+        model_source = generator.generate()
+        tables_source = _render_table_references(generator.generated_models, target_path.stem)
+        target_path.write_text(model_source, encoding="utf-8")
+        tables_path.write_text(tables_source, encoding="utf-8")
     finally:
         engine.dispose()
 
