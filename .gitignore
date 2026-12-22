@@ -12,7 +12,6 @@ spec.zip
 .vs/
 bin/
 obj/
-.junie/memory/
 Thumbs.db
 Desktop.ini
 .DS_Store
