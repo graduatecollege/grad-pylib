@@ -13,7 +13,7 @@ dynamic = [
 requires-python = ">=3.14,<3.16"
 readme = "README.md"
 dependencies = [
-    "fastapi==0.168.3",
+    "fastapi==0.168.5",
     "uvicorn[standard]==0.58.0",
     "sqlalchemy==2.1.10",
     "fastapi-azure-auth==5.3.0",
@@ -28,13 +28,13 @@ dependencies = [
 test = [
     "pytest==9.2.0",
     "pytest-xdist==3.9.0",
-    "httpx2==2.18.1",
-    "testcontainers[mssql]==4.15.0",
+    "httpx2==2.18.2",
+    "testcontainers[mssql]==4.16.0",
     "pymssql==2.4.8",
     "pytest-cov==7.1.0",
 ]
 dev = [
-    "sqlacodegen==5.0.0",
+    "sqlacodegen==5.0.1",
     "pymssql==2.4.8",
     "ty==1.5.0",
     "ruff==0.17.8",
@@ -44,13 +44,13 @@ dev = [
 test = [
     "pytest==9.2.0",
     "pytest-xdist==3.9.0",
-    "httpx2==2.18.1",
-    "testcontainers[mssql]==4.15.0",
+    "httpx2==2.18.2",
+    "testcontainers[mssql]==4.16.0",
     "pymssql==2.4.8",
     "pytest-cov==7.1.0",
 ]
 dev = [
-    "sqlacodegen==5.0.0",
+    "sqlacodegen==5.0.1",
     "pymssql==2.4.8",
     "ty==1.5.0",
     "ruff==0.17.8",

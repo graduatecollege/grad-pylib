@@ -83,7 +83,8 @@ def should_render_non_autoincrement_primary_key(column: object) -> bool:
         and len(primary_key.columns) == 1
         and isinstance(column_type, Integer)
         and identity is None
-        and autoincrement is not True
+        # sqlacodegen already handles explicit autoincrement flags.
+        and not isinstance(autoincrement, bool)
     )
 
 

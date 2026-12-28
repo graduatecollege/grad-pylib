@@ -1,3 +1,39 @@
+# To v9
+
+## Compound route parameters
+
+[Starlette 1.11.2](https://github.com/Kludex/starlette/releases/tag/1.11.2) no longer
+allows a later string parameter in the same path segment to match its preceding
+separator. For example, `/files/notes.en..html` no longer matches
+`/files/{title}.{extension}.html`. Check routes with multiple parameters in one
+segment. If values must contain the separator, use separate path segments or
+one parameter and parse it explicitly; migrate callers if the URL changes.
+
+## Regenerated SQLAlchemy models
+
+The changes in [sqlacodegen 5.0.1](https://github.com/agronholm/sqlacodegen/releases/tag/5.0.1)
+take effect when running `generate-models` or `rebuild-models`; existing generated
+files are not changed on install.
+
+- With `--bidirectional`, regenerated parent relationships for `ON DELETE CASCADE`
+  foreign keys may delete child rows rather than nulling their foreign keys. For
+  non-nullable foreign keys, removing a child from its parent can now delete it on
+  flush. Audit deletion, detachment, and reassignment code before regenerating.
+  If a child must survive, explicitly reassign it or update a nullable foreign
+  key instead of relying on removal from the parent relationship.
+- Python attributes that collide with module names used by their annotations may
+  be renamed. For example, a UUID column named `uuid` can become `Model.uuid_`.
+  The database column name is unchanged. Review generated diffs and update ORM
+  attribute references and DTO mappings that use the old names.
+
+## HTTPX2 in the test extra
+
+[HTTPX2 2.18.2](https://github.com/pydantic/httpx2/releases/tag/v2.18.2) no longer
+automatically decodes UTF-7 responses. If a test deliberately expects trusted
+UTF-7 text, set `response.encoding = "utf-7"` before reading `.text`. It also
+raises `DecodingError` for truncated gzip members and invalid trailing gzip or
+deflate bytes; use complete, valid compressed test fixtures.
+
 # To v8
 
 Use the [database access skill](.github/skills/database-access-patterns/SKILL.md) when migrating

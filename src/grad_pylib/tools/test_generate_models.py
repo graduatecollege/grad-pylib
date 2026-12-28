@@ -2,7 +2,7 @@ import subprocess
 import sys
 from importlib import import_module
 from pathlib import Path
-from typing import get_type_hints
+from typing import Literal, get_type_hints
 
 import pytest
 from sqlalchemy import (
@@ -64,6 +64,8 @@ def test_generate_models_writes_typed_table_references(tmp_path: Path, monkeypat
 def test_ty_checks_view_column_access(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     package = tmp_path / "src" / "typed_preview"
     package.mkdir(parents=True)
+    # Keep Ty from discovering the enclosing repository when --basetemp is inside it.
+    (tmp_path / "ty.toml").touch()
     (package / "__init__.py").touch()
     (package / "tables.py").write_text(
         "from sqlalchemy import Column, Integer, MetaData, Numeric, String, Table\n"
@@ -145,12 +147,15 @@ def test_duplicate_table_export_across_schemas_is_rejected() -> None:
         _render_table_references(models, "models")
 
 
-def test_render_column_includes_autoincrement_false_for_single_integer_primary_key() -> None:
+@pytest.mark.parametrize("autoincrement", [False, "auto"])
+def test_render_column_includes_autoincrement_false_for_single_integer_primary_key(
+    autoincrement: Literal[False, "auto"],
+) -> None:
     metadata = MetaData()
     table = Table(
         "example",
         metadata,
-        Column("id", Integer, primary_key=True, autoincrement=False),
+        Column("id", Integer, primary_key=True, autoincrement=autoincrement),
     )
     column = table.c.id
     generator_class = generator_with_non_autoincrement_primary_keys(DeclarativeGenerator)
