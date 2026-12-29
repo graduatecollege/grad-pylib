@@ -7,9 +7,6 @@ resolution-markers = [
     "platform_python_implementation == 'PyPy'",
 ]
 
-[options]
-exclude-newer = "2026-12-25T22:25:37Z"
-
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
@@ -484,7 +481,7 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'test'", specifier = "==7.1.0" },
     { name = "pytest-xdist", marker = "extra == 'test'", specifier = "==3.9.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.8" },
-    { name = "sqlacodegen", marker = "extra == 'dev'", specifier = "==5.0.1" },
+    { name = "sqlacodegen", marker = "extra == 'dev'", specifier = "==5.0.2" },
     { name = "sqlalchemy", specifier = "==2.1.10" },
     { name = "structlog", specifier = "==26.1.0" },
     { name = "tenacity", specifier = "==9.2.1" },
@@ -498,7 +495,7 @@ provides-extras = ["dev", "test"]
 dev = [
     { name = "pymssql", specifier = "==2.4.8" },
     { name = "ruff", specifier = "==0.17.8" },
-    { name = "sqlacodegen", specifier = "==5.0.1" },
+    { name = "sqlacodegen", specifier = "==5.0.2" },
     { name = "ty", specifier = "==1.5.0" },
 ]
 test = [
@@ -1065,15 +1062,15 @@ wheels = [
 
 [[package]]
 name = "sqlacodegen"
-version = "5.0.1"
+version = "5.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "inflect" },
     { name = "sqlalchemy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c5/1e/e1224f37eb4528a1be79d61f14fe4daebdde5f915f802eea3838c008e406/sqlacodegen-5.0.1.tar.gz", hash = "sha256:52786f5a761f045bc0a4650333c6c25a4c71da38f7691615704892b14d2f1559", size = 65224, upload-time = "2026-12-23T12:15:45.717Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ec/80/ffff1d8e64d300d8c0cfe5680d6f86d111da718013e97f268b695f9df6f4/sqlacodegen-5.0.2.tar.gz", hash = "sha256:24516773e6f19b24bafbf1527607f5d3ccf4ec76eeb2292fb365f605d816b71d", size = 67910, upload-time = "2026-12-25T22:30:19.789Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cd/00/38499570900502638a084be60ed89c2c4f9bbabf67d87052ab5226e125a3/sqlacodegen-5.0.1-py3-none-any.whl", hash = "sha256:34a2c832716183195be1c07c1fc00ad0a9e0585bf5f7ba813b58908df2bb6abb", size = 29946, upload-time = "2026-12-23T12:15:44.596Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/4c/6afc0561af3fa3be8243fd4b180dc5e525af1e44454dcfe7e78748316ffa/sqlacodegen-5.0.2-py3-none-any.whl", hash = "sha256:03f4072960fbdce2feb3e15616aa39a78478460fc0aed80fad8a2ec966ad018b", size = 30816, upload-time = "2026-12-25T22:30:18.69Z" },
 ]
 
 [[package]]
